@@ -390,6 +390,17 @@
     box-shadow: var(--shadow-glow);
   }
 
+  .btn-secondary {
+    background-color: var(--color-surface-elevated);
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+  }
+
+  .btn-secondary:hover:not(:disabled) {
+    background-color: var(--color-accent-bg-subtle);
+    border-color: var(--color-accent);
+  }
+
   .btn-tweet {
     background-color: #000000; /* X Black */
     color: #ffffff;
@@ -400,12 +411,12 @@
     background-color: #222222;
   }
 
-  html[data-theme="dark"] .btn-tweet {
+  html[data-theme=\"dark\"] .btn-tweet {
     background-color: #ffffff;
     color: #000000;
   }
 
-  html[data-theme="dark"] .btn-tweet:hover:not(:disabled) {
+  html[data-theme=\"dark\"] .btn-tweet:hover:not(:disabled) {
     background-color: #e6e6e6;
   }
 
@@ -438,11 +449,11 @@
     display: none;
   }
 
-  html[data-theme="dark"] .moon-icon {
+  html[data-theme=\"dark\"] .moon-icon {
     display: none;
   }
 
-  html[data-theme="dark"] .sun-icon {
+  html[data-theme=\"dark\"] .sun-icon {
     display: block;
   }
 
@@ -528,7 +539,7 @@
   }
 
   .select-wrapper::after {
-    content: "";
+    content: \"\";
     position: absolute;
     right: 12px;
     top: 50%;
@@ -794,10 +805,45 @@
     gap: var(--spacing-sm);
   }
 
+  .note-card-meta-right {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    margin-right: 24px; /* Clear space for the select-indicator */
+  }
+
   .card-date {
     font-size: 0.8rem;
     font-weight: 500;
     color: var(--color-text-muted);
+  }
+
+  .copy-card-btn {
+    background: transparent;
+    border: none;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    padding: 4px;
+    border-radius: var(--radius-sm);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: color var(--transition-fast), background-color var(--transition-fast), transform var(--transition-fast);
+  }
+
+  .copy-card-btn:hover {
+    color: var(--color-accent);
+    background-color: var(--color-accent-bg-subtle);
+  }
+
+  .copy-card-btn:active {
+    transform: scale(0.9);
+  }
+
+  .copy-card-btn svg {
+    width: 14px;
+    height: 14px;
+    display: block;
   }
 
   /* Category Badges */

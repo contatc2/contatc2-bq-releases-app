@@ -19,6 +19,7 @@ const notesContainer = document.getElementById('notes-container');
 const notesCount = document.getElementById('notes-count');
 const notesLoading = document.getElementById('notes-loading');
 const emptyState = document.getElementById('empty-state');
+const exportButton = document.getElementById('export-button');
 
 // Initialize App
 document.addEventListener('DOMContentLoaded', () => {
@@ -73,6 +74,8 @@ function setupEventListeners() {
   refreshButton.addEventListener('click', () => {
     fetchNotes(true);
   });
+  
+  exportButton.addEventListener('click', exportToCSV);
   
   searchInput.addEventListener('input', renderNotes);
   typeFilter.addEventListener('change', renderNotes);
@@ -131,6 +134,7 @@ async function fetchNotes(force = false) {
     notesContainer.innerHTML = `<div class="empty-state"><p>Error loading updates: ${error.message}. Please try again.</p></div>`;
     notesCount.textContent = 'Showing 0 updates';
     notesLoading.classList.add('hidden');
+    exportButton.disabled = true;
   } finally {
     setLoadingState(false);
   }
@@ -140,12 +144,14 @@ function setLoadingState(isLoading) {
   if (isLoading) {
     refreshButton.classList.add('refreshing');
     refreshButton.disabled = true;
+    exportButton.disabled = true;
     notesLoading.classList.remove('hidden');
     notesContainer.classList.add('hidden');
     emptyState.classList.add('hidden');
   } else {
     refreshButton.classList.remove('refreshing');
     refreshButton.disabled = false;
+    exportButton.disabled = releaseNotes.length === 0;
     notesLoading.classList.add('hidden');
     notesContainer.classList.remove('hidden');
   }
@@ -165,6 +171,7 @@ function renderNotes() {
   });
   
   notesCount.textContent = `Showing ${filtered.length} update${filtered.length === 1 ? '' : 's'}`;
+  exportButton.disabled = filtered.length === 0;
   
   if (filtered.length === 0) {
     emptyState.classList.remove('hidden');
@@ -192,7 +199,15 @@ function renderNotes() {
     card.innerHTML = `
       <div class="note-card-meta">
         <span class="badge badge-${badgeType}">${note.type}</span>
-        <time class="card-date">${note.date}</time>
+        <div class="note-card-meta-right">
+          <time class="card-date">${note.date}</time>
+          <button class="copy-card-btn" title="Copy plain text to clipboard" aria-label="Copy plain text to clipboard">
+            <svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+          </button>
+        </div>
       </div>
       <div class="note-card-content">
         ${note.html}
@@ -204,6 +219,46 @@ function renderNotes() {
       </div>
     `;
     
+    // Copy to clipboard interaction
+    const copyBtn = card.querySelector('.copy-card-btn');
+    copyBtn.addEventListener('click', (e) => {
+      e.stopPropagation(); // Avoid selecting/deselecting the card
+      const showSuccess = () => {
+        const originalHTML = copyBtn.innerHTML;
+        copyBtn.innerHTML = `
+          <svg class="copy-success-icon" viewBox="0 0 24 24" fill="none" stroke="var(--color-feature)" stroke-width="3">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        `;
+        copyBtn.title = 'Copied!';
+        setTimeout(() => {
+          copyBtn.innerHTML = originalHTML;
+          copyBtn.title = 'Copy plain text to clipboard';
+        }, 2000);
+      };
+      
+      const handleError = (err) => {
+        console.error('Failed to copy text: ', err);
+      };
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(note.text).then(showSuccess).catch(handleError);
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = note.text;
+        textarea.style.position = 'fixed';
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+          document.execCommand('copy');
+          showSuccess();
+        } catch (err) {
+          handleError(err);
+        }
+        document.body.removeChild(textarea);
+      }
+    });
+
     // Click interaction to select note
     card.addEventListener('click', () => {
       selectNote(note);
@@ -307,4 +362,65 @@ function updateCharCount() {
     composerWarning.classList.add('hidden');
     tweetButton.disabled = text.trim().length === 0;
   }
+}
+
+// Export visible notes to CSV format
+function exportToCSV() {
+  const query = searchInput.value.toLowerCase().trim();
+  const filterType = typeFilter.value;
+  
+  const filtered = releaseNotes.filter(note => {
+    const matchesSearch = note.text.toLowerCase().includes(query) || 
+                          note.type.toLowerCase().includes(query) || 
+                          note.date.toLowerCase().includes(query);
+    const matchesType = filterType === 'all' || note.type === filterType;
+    return matchesSearch && matchesType;
+  });
+  
+  if (filtered.length === 0) {
+    return;
+  }
+  
+  const headers = ['ID', 'Date', 'Category', 'Link', 'Description'];
+  const rows = filtered.map(note => [
+    note.id,
+    note.date,
+    note.type,
+    note.link,
+    note.text
+  ]);
+  
+  const csvContent = [
+    headers.map(escapeCSVValue).join(','),
+    ...rows.map(row => row.map(escapeCSVValue).join(','))
+  ].join('\r\n');
+  
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  
+  const link = document.createElement('a');
+  link.setAttribute('href', url);
+  
+  const dateStr = new Date().toISOString().slice(0, 10);
+  const filterStr = filterType !== 'all' ? `_${filterType.toLowerCase()}` : '';
+  const searchStr = query ? `_search_${query.replace(/[^a-z0-9]/gi, '_')}` : '';
+  link.setAttribute('download', `bigquery_release_notes_${dateStr}${filterStr}${searchStr}.csv`);
+  
+  link.style.visibility = 'hidden';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+// Helper to escape CSV cell contents
+function escapeCSVValue(value) {
+  if (value === null || value === undefined) {
+    return '';
+  }
+  const stringValue = String(value);
+  if (stringValue.includes('"') || stringValue.includes(',') || stringValue.includes('\n') || stringValue.includes('\r')) {
+    return `"${stringValue.replace(/"/g, '""')}"`;
+  }
+  return stringValue;
 }
