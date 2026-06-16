@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BigQuery Release Notes Tracker</title>
+  
+  <!-- MANDATORY: Declare support for both light and dark themes to prevent FOUC -->
+  <meta name="color-scheme" content="light dark">
+  <script>
+    {
+      const colorScheme = localStorage.getItem("color-scheme");
+      if (colorScheme) {
+        document.querySelector('meta[name="color-scheme"]').content = colorScheme;
+      }
+    }
+  </script>
+
+  <!-- Typography: Inter font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- CSS Stylesheet -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="header-logo">
+        <svg class="bq-logo" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2005/svg">
+          <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 14c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z" fill="currentColor"/>
+        </svg>
+        <h1>BigQuery Release Notes</h1>
+      </div>
+      
+      <div class="header-controls">
+        <span class="status-indicator" id="status-indicator">Checking feed...</span>
+        <button id="theme-toggle" class="icon-button" aria-label="Toggle dark mode" title="Toggle dark mode">
+          <!-- Moon icon -->
+          <svg class="theme-icon moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+          <!-- Sun icon -->
+          <svg class="theme-icon sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="app-main">
+      <!-- Toolbar / Dashboard -->
+      <section class="dashboard-panel">
+        <!-- Controls (Refresh, Search, Filter) -->
+        <div class="controls-card">
+          <div class="search-bar">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" id="search-input" placeholder="Search updates (e.g., Gemini, SQL)..." aria-label="Search release notes">
+          </div>
+          
+          <div class="filter-actions">
+            <div class="select-wrapper">
+              <select id="type-filter" aria-label="Filter by type">
+                <option value="all">All Categories</option>
+                <option value="Feature">Features</option>
+                <option value="Issue">Issues</option>
+                <option value="Deprecation">Deprecations</option>
+                <option value="Change">Changes</option>
+                <option value="Update">Updates</option>
+              </select>
+            </div>
+            
+            <button id="refresh-button" class="btn btn-primary" title="Force refresh notes">
+              <svg id="refresh-spinner" class="spinner-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path>
+              </svg>
+              <span>Refresh</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tweet Composer Panel -->
+        <div class="tweet-composer-card collapsed" id="tweet-composer-card">
+          <div class="composer-header">
+            <h3>Tweet Composer</h3>
+            <span class="composer-instruction">Select a release note card below to populate.</span>
+          </div>
+          <div class="composer-body">
+            <textarea id="tweet-text" rows="5" maxlength="350" placeholder="Select an update below to write a tweet..." aria-label="Tweet text"></textarea>
+            <div class="composer-footer">
+              <div class="character-count" id="character-count">
+                <span id="char-current">0</span>/<span id="char-limit">280</span>
+              </div>
+              <button id="tweet-button" class="btn btn-tweet" disabled>
+                <svg class="x-logo" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path>
+                </svg>
+                <span>Post on X</span>
+              </button>
+            </div>
+            <div id="composer-warning" class="composer-warning hidden">
+              ⚠️ Content exceeds 280 characters. The link might be cut off on standard X accounts.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Release Notes Display -->
+      <section class="notes-panel">
+        <div class="notes-header">
+          <h2>Latest Updates</h2>
+          <span class="notes-count" id="notes-count">Showing 0 updates</span>
+        </div>
+        
+        <!-- Empty State -->
+        <div class="empty-state hidden" id="empty-state">
+          <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="8" y1="12" x2="16" y2="12"></line>
+          </svg>
+          <p>No release notes found matching your search criteria.</p>
+        </div>
+
+        <!-- Notes Loading State -->
+        <div class="notes-loading" id="notes-loading">
+          <div class="loading-ripple">
+            <div></div>
+            <div></div>
+          </div>
+          <p>Fetching BigQuery Release Notes...</p>
+        </div>
+
+        <!-- Notes Container -->
+        <div class="notes-container" id="notes-container"></div>
+      </section>
+    </main>
+    
+    <footer class="app-footer">
+      <p>BigQuery Release Notes Tracker &bull; Powered by Flask and Vanilla Web Tech</p>
+    </footer>
+  </div>
+
+  <!-- JavaScript -->
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
